@@ -74,8 +74,9 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 X11Forwarding no
 EOF
+  mkdir -p /run/sshd
   sshd -t
-  systemctl reload ssh || systemctl restart ssh
+  systemctl reload ssh || systemctl restart ssh || systemctl restart ssh.socket
 else
   echo "WARNING: /root/.ssh/authorized_keys is empty; skipping PasswordAuthentication no to prevent lockout."
 fi
