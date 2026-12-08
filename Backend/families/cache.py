@@ -7,6 +7,7 @@ from django.core.cache import cache
 
 TREE_CACHE_VERSION_KEY = "families:tree:version"
 TREE_CACHE_KEY_PREFIX = "families:tree:payload"
+TREE_OVERVIEW_CACHE_KEY_PREFIX = "families:tree:overview"
 logger = logging.getLogger(__name__)
 
 
@@ -55,6 +56,30 @@ def set_cached_tree_payload(root_id: int | None, payload: dict, branch: str | No
         )
     except Exception:
         logger.exception("Unable to write family tree payload cache.")
+
+
+def make_tree_overview_cache_key(base_url: str = "") -> str:
+    clean_base = (base_url or "default").strip().rstrip("/")
+    return f"{TREE_OVERVIEW_CACHE_KEY_PREFIX}:v{get_tree_cache_version()}:base:{clean_base}"
+
+
+def get_cached_tree_overview_payload(base_url: str = "") -> dict | None:
+    try:
+        return cache.get(make_tree_overview_cache_key(base_url))
+    except Exception:
+        logger.exception("Unable to read family tree overview cache.")
+        return None
+
+
+def set_cached_tree_overview_payload(payload: dict, base_url: str = "") -> None:
+    try:
+        cache.set(
+            make_tree_overview_cache_key(base_url),
+            payload,
+            getattr(settings, "FAMILY_TREE_CACHE_TIMEOUT", 60 * 60 * 24 * 30),
+        )
+    except Exception:
+        logger.exception("Unable to write family tree overview cache.")
 
 
 def invalidate_family_tree_cache() -> None:

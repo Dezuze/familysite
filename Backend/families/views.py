@@ -27,7 +27,12 @@ from rest_framework import generics
 from django.shortcuts import get_object_or_404
 from django.db.models import Q
 from datetime import date
-from .cache import get_cached_tree_payload, set_cached_tree_payload
+from .cache import (
+    get_cached_tree_overview_payload,
+    get_cached_tree_payload,
+    set_cached_tree_overview_payload,
+    set_cached_tree_payload,
+)
 from .relationship_engine import BASE_RELATIONS, RelationshipEngine
 
 
@@ -356,6 +361,12 @@ class FamilyTreeOverviewView(APIView):
 
     def get(self, request):
         from django.db.models import Count
+
+        base_url = request.build_absolute_uri('/') if request else ''
+        cached_overview = get_cached_tree_overview_payload(base_url)
+        if cached_overview is not None:
+            return Response(cached_overview)
+
         # Find absolute root - Chandy (id=35) or a fallback root
         root_member = FamilyMember.objects.filter(parents__isnull=True).annotate(desc_count=Count('relationships_from')).order_by('-desc_count').first()
         
@@ -393,11 +404,13 @@ class FamilyTreeOverviewView(APIView):
                 "name": choice_label,
                 "member_count": counts_dict.get(choice_val, 0)
             })
-        return Response({
+        response_payload = {
             "root_member": root_data,
             "root_partner": root_partner_data,
             "branches": branch_cards
-        })
+        }
+        set_cached_tree_overview_payload(response_payload, base_url)
+        return Response(response_payload)
 
 
 class FamilyTreeView(APIView):

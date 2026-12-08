@@ -60,3 +60,7 @@ diff_reports/
 
 # Local media staging directories (synced from production)
 Backend/media_from_prod/
+
+# Traefik runtime state
+infra/production/traefik/letsencrypt/acme.json
+infra/production/traefik/logs/

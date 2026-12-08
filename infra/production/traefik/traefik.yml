@@ -6,6 +6,8 @@ log:
   level: INFO
 
 accessLog:
+  filePath: "/logs/access.log"
+  format: json
   bufferingSize: 100
 
 entryPoints:
