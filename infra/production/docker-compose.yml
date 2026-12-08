@@ -56,13 +56,13 @@ services:
     command:
       - "postgres"
       - "-c"
-      - "shared_buffers=256MB"
+      - "shared_buffers=128MB"
       - "-c"
-      - "effective_cache_size=768MB"
+      - "effective_cache_size=384MB"
       - "-c"
-      - "work_mem=8MB"
+      - "work_mem=4MB"
       - "-c"
-      - "max_connections=60"
+      - "max_connections=50"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-${DB_USER}} -d ${POSTGRES_DB:-${DB_NAME}}"]
       interval: 10s
@@ -76,14 +76,14 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - internal
-    mem_limit: 512m
+    mem_limit: 256m
     logging: *default-logging
     restart: always
 
   redis:
     image: redis:7-alpine
     container_name: familysite-redis
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -93,7 +93,7 @@ services:
       - redis_data:/data
     networks:
       - internal
-    mem_limit: 192m
+    mem_limit: 128m
     logging: *default-logging
     restart: always
 
@@ -142,13 +142,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    mem_limit: 768m
+    mem_limit: 450m
     logging: *default-logging
     restart: always
 
   poster-scheduler:
     image: ghcr.io/${OWNER_LC:-dezuze}/family-backend:latest
     container_name: familysite-poster-scheduler
+    profiles: ["scheduler"]
     entrypoint: []
     env_file: ../../.env
     environment:
@@ -201,7 +202,7 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
     networks:
       - web
-    mem_limit: 512m
+    mem_limit: 384m
     logging: *default-logging
     restart: always
 
