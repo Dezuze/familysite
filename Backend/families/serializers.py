@@ -90,12 +90,22 @@ class FamilyCommitteeMemberSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_at', 'updated_at']
 
-    def get_photo_url(self, obj):
-        if obj.photo:
-            return obj.photo.url
-        if obj.member and obj.member.photo:
-            return obj.member.photo.url
+    def _existing_file_url(self, file_field):
+        if not file_field or not getattr(file_field, 'name', None):
+            return None
+        try:
+            if file_field.storage.exists(file_field.name):
+                return file_field.url
+        except Exception:
+            return None
         return None
+
+    def get_photo_url(self, obj):
+        if obj.member and obj.member.photo:
+            member_url = self._existing_file_url(obj.member.photo)
+            if member_url:
+                return member_url
+        return self._existing_file_url(obj.photo)
 
     def get_phone_no(self, obj):
         if obj.phone_no:
