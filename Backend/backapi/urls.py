@@ -4,12 +4,14 @@ from django.conf import settings
 from django.views.static import serve
 from django.shortcuts import redirect
 from accounts.views import CsrfInitView
+from backapi.admin_dashboard import admin_directory_guide_view
 from backapi.views import health_check
 
 urlpatterns = [
     # Redirect the site root to the admin dashboard
     path('', lambda request: redirect('admin:index')),
     path('health/', health_check),
+    path('admin/directory-guide/', admin.site.admin_view(admin_directory_guide_view), name='admin_directory_guide'),
     path('admin/', admin.site.urls),
     # families API mounted at /api/families/
     path('api/families/', include('families.urls')),

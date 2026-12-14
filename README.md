@@ -140,14 +140,12 @@ cd Frontend
 npx vitest run
 ```
 
-## 🔑 Personal Admin Login (Internal Testing)
+## 🔑 Admin Portal & Ownership Handover
 
-* **URL**: `http://localhost:8000/admin/`
-* **Username**: `admin_wesly`
-* **Password**: `family_admin_2026`
-
-> [!WARNING]
-> Please change this password or delete the user before moving to a production environment.
+* **Production Admin**: `https://api.kollamparampil.com/admin/`
+* **Built-in Directory & Guide**: `https://api.kollamparampil.com/admin/directory-guide/`
+* **Local Dev Admin**: Run `python manage.py createsuperuser` inside `Backend/` to create a local admin account.
+* **Production Operations & Handover**: See [HANDOVER.md](./HANDOVER.md) for the complete VPS operations runbook, backup/restore procedures, and full project ownership transfer checklist.
 
 ## 🗺️ Data Relationships
 

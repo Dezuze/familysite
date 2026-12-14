@@ -20,6 +20,10 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV MALLOC_ARENA_MAX=2
+
 # Create a non-root user with home directory
 RUN addgroup --system appgroup && adduser --system --group --home /app appuser
 

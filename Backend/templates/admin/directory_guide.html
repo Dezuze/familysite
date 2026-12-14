@@ -1,0 +1,117 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}Directory &amp; Admin Guide | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-10">
+
+    <!-- Header -->
+    <div class="rounded-xl border border-base-200 bg-white p-6 shadow-xs dark:border-base-800 dark:bg-base-900">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                    Admin Directory &amp; Operations Reference
+                </p>
+                <h1 class="mt-1 text-2xl font-bold text-base-900 dark:text-white">
+                    Directory Information &amp; Admin Guide
+                </h1>
+                <p class="mt-1 text-sm text-base-500 dark:text-base-400">
+                    Plain-English map of every admin table, how it connects to the public website, live data completeness stats, and step-by-step instructions for common tasks.
+                </p>
+            </div>
+            <a href="{% url 'admin:index' %}"
+               class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-base-300 bg-white px-3.5 py-2 text-xs font-semibold text-base-700 transition hover:bg-base-50 dark:border-base-700 dark:bg-base-800 dark:text-base-200">
+                <span class="material-symbols-outlined text-base">arrow_back</span>
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Data Completeness Summary -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border border-base-200 bg-white p-4 shadow-xs dark:border-base-800 dark:bg-base-900">
+            <div class="text-xs font-semibold uppercase text-base-500 dark:text-base-400">Tree Profile Photos</div>
+            <div class="mt-1 text-2xl font-bold text-base-900 dark:text-white">{{ stats.members_with_photos }} / {{ stats.total_members }}</div>
+            <p class="mt-1 text-xs text-base-500 dark:text-base-400">{{ stats.photo_pct }}% coverage across family tree</p>
+        </div>
+        <div class="rounded-xl border border-base-200 bg-white p-4 shadow-xs dark:border-base-800 dark:bg-base-900">
+            <div class="text-xs font-semibold uppercase text-base-500 dark:text-base-400">Celebration Dates Ready</div>
+            <div class="mt-1 text-2xl font-bold text-base-900 dark:text-white">{{ stats.members_with_dob }} DOB · {{ stats.members_with_anniversary }} Anniv</div>
+            <p class="mt-1 text-xs text-base-500 dark:text-base-400">Powers daily automated 00:05 IST posters</p>
+        </div>
+        <div class="rounded-xl border border-base-200 bg-white p-4 shadow-xs dark:border-base-800 dark:bg-base-900">
+            <div class="text-xs font-semibold uppercase text-base-500 dark:text-base-400">Committee Photo Sync</div>
+            <div class="mt-1 text-2xl font-bold text-base-900 dark:text-white">{{ stats.committee_linked }} / {{ stats.committee_active }} linked</div>
+            <p class="mt-1 text-xs text-base-500 dark:text-base-400">Linked records auto-pull Family Tree photos</p>
+        </div>
+        <div class="rounded-xl border border-base-200 bg-white p-4 shadow-xs dark:border-base-800 dark:bg-base-900">
+            <div class="text-xs font-semibold uppercase text-base-500 dark:text-base-400">Active Access &amp; Tokens</div>
+            <div class="mt-1 text-2xl font-bold text-base-900 dark:text-white">{{ stats.linked_users }} / {{ stats.total_users }} users</div>
+            <p class="mt-1 text-xs text-base-500 dark:text-base-400">{{ stats.unused_invites }} invites · {{ stats.unused_claims }} open claim tokens</p>
+        </div>
+    </div>
+
+    <!-- Complete Directory Table -->
+    <div class="overflow-hidden rounded-xl border border-base-200 bg-white shadow-xs dark:border-base-800 dark:bg-base-900">
+        <div class="border-b border-base-200 px-5 py-4 dark:border-base-800">
+            <h2 class="text-base font-bold text-base-900 dark:text-white">Complete Admin Directory Map</h2>
+            <p class="text-xs text-base-500 dark:text-base-400">Every managed section in this admin panel and where changes appear on kollamparampil.com</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-base-50 text-xs uppercase text-base-500 dark:bg-base-800/60 dark:text-base-400">
+                    <tr>
+                        <th class="px-5 py-3">Sidebar Group</th>
+                        <th class="px-5 py-3">Section</th>
+                        <th class="px-5 py-3">Records</th>
+                        <th class="px-5 py-3">Affects Website</th>
+                        <th class="px-5 py-3">What It Controls</th>
+                        <th class="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-base-100 dark:divide-base-800">
+                    {% for sec in directory_sections %}
+                    <tr class="hover:bg-base-50/70 dark:hover:bg-base-800/40">
+                        <td class="whitespace-nowrap px-5 py-3 text-xs font-semibold text-base-500 dark:text-base-400">{{ sec.group }}</td>
+                        <td class="whitespace-nowrap px-5 py-3 font-semibold text-base-900 dark:text-white">{{ sec.title }}</td>
+                        <td class="whitespace-nowrap px-5 py-3">
+                            <span class="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{{ sec.count }}</span>
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-3 font-mono text-xs text-base-600 dark:text-base-300">{{ sec.site_page }}</td>
+                        <td class="px-5 py-3 text-xs text-base-600 dark:text-base-300">{{ sec.description }}</td>
+                        <td class="whitespace-nowrap px-5 py-3 text-right text-xs">
+                            <a href="{{ sec.list_url }}" class="font-semibold text-primary-600 hover:underline dark:text-primary-400">Open</a>
+                            <span class="mx-1.5 text-base-300 dark:text-base-700">|</span>
+                            <a href="{{ sec.add_url }}" class="font-semibold text-base-700 hover:underline dark:text-base-300">+ Add</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Step-by-Step Admin How-To Playbooks -->
+    <div>
+        <h2 class="mb-3 text-base font-bold text-base-900 dark:text-white">Step-by-Step Admin How-To Guides</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {% for guide in admin_guides %}
+            <div class="rounded-xl border border-base-200 bg-white p-5 shadow-xs dark:border-base-800 dark:bg-base-900">
+                <h3 class="text-sm font-bold text-base-900 dark:text-white">{{ guide.title }}</h3>
+                <ol class="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-base-600 dark:text-base-300">
+                    {% for step in guide.steps %}
+                    <li>{{ step }}</li>
+                    {% endfor %}
+                </ol>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

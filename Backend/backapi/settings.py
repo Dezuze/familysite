@@ -160,7 +160,7 @@ if _cookie_domain:
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -299,6 +299,7 @@ UNFOLD = {
     "SITE_HEADER": "Kollamparambil Family",
     "SITE_SYMBOL": "family_restroom", # Material symbol
     "ENVIRONMENT": "backapi.utils.get_environment",
+    "DASHBOARD_CALLBACK": "backapi.admin_dashboard.dashboard_callback",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
     "COLORS": {
@@ -331,48 +332,72 @@ UNFOLD = {
     },
     "SIDEBAR": {
         "show_search": True,
-        "show_all_applications": True,
+        "show_all_applications": False,
         "navigation": [
             {
-                "title": "Authentication",
-                "separator": True,
+                "title": "Overview",
+                "separator": False,
                 "items": [
                     {
-                        "title": "Users",
-                        "icon": "manage_accounts",
-                        "link": reverse_lazy("admin:accounts_user_changelist"),
+                        "title": "Dashboard",
+                        "icon": "dashboard",
+                        "link": reverse_lazy("admin:index"),
                     },
                     {
-                        "title": "Invite Tokens",
-                        "icon": "vpn_key",
-                        "link": reverse_lazy("admin:accounts_invitetoken_changelist"),
+                        "title": "Directory & Admin Guide",
+                        "icon": "menu_book",
+                        "link": reverse_lazy("admin_directory_guide"),
                     },
                 ],
             },
             {
                 "title": "Family Directory",
                 "separator": True,
+                "collapsible": True,
                 "items": [
-                    {
-                        "title": "Families",
-                        "icon": "family_restroom",
-                        "link": reverse_lazy("admin:families_family_changelist"),
-                    },
                     {
                         "title": "Members",
                         "icon": "group",
                         "link": reverse_lazy("admin:families_familymember_changelist"),
                     },
                     {
-                        "title": "Deceased",
+                        "title": "Families",
+                        "icon": "family_restroom",
+                        "link": reverse_lazy("admin:families_family_changelist"),
+                    },
+                    {
+                        "title": "Relationships",
+                        "icon": "account_tree",
+                        "link": reverse_lazy("admin:families_relationship_changelist"),
+                    },
+                    {
+                        "title": "Deceased Archive",
                         "icon": "hourglass_empty",
                         "link": reverse_lazy("admin:families_deceasedmember_changelist"),
                     },
                 ],
             },
             {
-                "title": "Content Management",
+                "title": "Leadership & Roles",
                 "separator": True,
+                "collapsible": True,
+                "items": [
+                    {
+                        "title": "Committee (Records)",
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:families_familycommitteemember_changelist"),
+                    },
+                    {
+                        "title": "Community Roles",
+                        "icon": "admin_panel_settings",
+                        "link": reverse_lazy("admin:profiles_communityrole_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "News, Events & Media",
+                "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "News & Events",
@@ -384,21 +409,44 @@ UNFOLD = {
                         "icon": "perm_media",
                         "link": reverse_lazy("admin:news_media_changelist"),
                     },
-                ],
-            },
-            {
-                "title": "Gallery & Committee",
-                "separator": True,
-                "items": [
                     {
                         "title": "Photo Gallery",
                         "icon": "photo_library",
                         "link": reverse_lazy("admin:profiles_gallery_changelist"),
                     },
+                ],
+            },
+            {
+                "title": "Donations & Payments",
+                "separator": True,
+                "collapsible": True,
+                "items": [
                     {
-                        "title": "Committee (Records)",
-                        "icon": "people",
-                        "link": reverse_lazy("admin:families_familycommitteemember_changelist"),
+                        "title": "Donation Options",
+                        "icon": "volunteer_activism",
+                        "link": reverse_lazy("admin:payments_donationoption_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Users & Access",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {
+                        "title": "Users",
+                        "icon": "manage_accounts",
+                        "link": reverse_lazy("admin:accounts_user_changelist"),
+                    },
+                    {
+                        "title": "Invite Tokens",
+                        "icon": "vpn_key",
+                        "link": reverse_lazy("admin:accounts_invitetoken_changelist"),
+                    },
+                    {
+                        "title": "Claim Tokens",
+                        "icon": "how_to_reg",
+                        "link": reverse_lazy("admin:accounts_claimtoken_changelist"),
                     },
                 ],
             },

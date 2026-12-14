@@ -46,6 +46,15 @@ net.core.somaxconn=1024
 EOF
 sysctl --system >/dev/null
 
+# Cap systemd journal size so logs never fill the 40 GB SSD
+mkdir -p /etc/systemd/journald.conf.d
+cat > /etc/systemd/journald.conf.d/99-limit.conf <<'EOF'
+[Journal]
+SystemMaxUse=150M
+MaxRetentionSec=14day
+EOF
+systemctl restart systemd-journald || true
+
 echo "=== [3/8] Creating non-root deploy user & syncing SSH keys ==="
 if ! id -u "$DEPLOY_USER" >/dev/null 2>&1; then
   adduser --disabled-password --gecos "" "$DEPLOY_USER"
