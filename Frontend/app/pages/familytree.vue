@@ -749,55 +749,227 @@
 
             <!-- Tab Content: Settings -->
             <div v-show="editorTab === 'settings'" class="space-y-4 mt-4">
-                <div class="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
-                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('familyTree.editor.accessOwnership') }}</div>
-                    <div class="flex flex-wrap gap-2">
-                        <span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase text-slate-600" v-if="contextOwnership.has_account">{{ t('familyTree.editor.badges.hasAccount') }}</span>
-                        <span class="rounded-full bg-green-100 px-2 py-1 text-[10px] font-bold uppercase text-green-700" v-if="contextOwnership.is_independent">{{ t('familyTree.editor.badges.independent') }}</span>
-                        <span class="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold uppercase text-amber-700" v-if="contextOwnership.created_by_me">{{ t('familyTree.editor.badges.managedByYou') }}</span>
+                <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('familyTree.editor.credentials.title') }}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700" v-if="contextOwnership.has_account">{{ t('familyTree.editor.badges.hasAccount') }}</span>
+                            <span class="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold uppercase text-green-700" v-if="contextOwnership.is_independent">{{ t('familyTree.editor.badges.independent') }}</span>
+                            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700" v-if="contextOwnership.created_by_me">{{ t('familyTree.editor.badges.managedByYou') }}</span>
+                        </div>
                     </div>
 
-                    <div v-if="canShowGiveAccess" class="space-y-2 mt-2">
-                        <input v-model="accessUsername" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" :placeholder="t('onboarding.giveAccess.username')" />
-                        <input v-model="accessPassword" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" :placeholder="t('onboarding.giveAccess.password')" />
+                    <!-- Post-creation / Post-reset Shareable Credentials Card -->
+                    <div
+                        v-if="issuedCredentials"
+                        role="status"
+                        aria-live="polite"
+                        class="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-emerald-900">{{ t('familyTree.editor.credentials.shareTitle') }}</span>
+                            <button
+                                type="button"
+                                class="text-[11px] font-semibold text-emerald-700 hover:underline"
+                                @click="dismissIssuedCredentials"
+                            >
+                                {{ t('familyTree.editor.credentials.dismiss') }}
+                            </button>
+                        </div>
+                        <div class="space-y-1 rounded-lg bg-white/90 px-2.5 py-2 text-xs text-slate-700 border border-emerald-100">
+                            <p><span class="font-semibold text-slate-500">{{ t('familyTree.editor.credentials.usernameLabel') }}:</span> <code class="font-mono font-bold text-slate-900">{{ issuedCredentials.username }}</code></p>
+                            <p><span class="font-semibold text-slate-500">{{ t('familyTree.editor.credentials.passwordLabel') }}:</span> <code class="font-mono font-bold text-slate-900">{{ issuedCredentials.password }}</code></p>
+                        </div>
                         <button
-                            class="w-full rounded-xl border border-brand-gold/40 px-3 py-2 text-xs font-bold text-brand-gold transition-all duration-300 hover:bg-brand-gold/5 active:scale-95 disabled:opacity-50"
-                            :disabled="accessLoading"
-                            @click="giveAccessFromPanel"
+                            type="button"
+                            class="w-full rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition-all hover:bg-emerald-700 active:scale-95"
+                            @click="copyIssuedCredentials"
                         >
-                            {{ accessLoading ? t('onboarding.giveAccess.creating') : t('onboarding.managed.giveAccess') }}
+                            {{ t('familyTree.editor.credentials.copyDetails') }}
                         </button>
+                    </div>
+
+                    <!-- Create Credentials Form (when member has no account yet) -->
+                    <form
+                        v-if="canShowGiveAccess"
+                        class="space-y-2.5"
+                        @submit.prevent="giveAccessFromPanel"
+                    >
+                        <p class="text-[11px] leading-relaxed text-slate-500">
+                            {{ t('familyTree.editor.credentials.createSubtitle', { name: selectedMember?.name || '' }) }}
+                        </p>
+                        <div class="space-y-1">
+                            <label for="tree-cred-username" class="block text-[11px] font-semibold text-slate-600">
+                                {{ t('familyTree.editor.credentials.usernameLabel') }} <span aria-hidden="true" class="text-red-500">*</span>
+                            </label>
+                            <input
+                                id="tree-cred-username"
+                                v-model="accessUsername"
+                                name="username"
+                                type="text"
+                                autocomplete="username"
+                                autocorrect="off"
+                                autocapitalize="none"
+                                spellcheck="false"
+                                enterkeyhint="next"
+                                required
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-gold focus:outline-none"
+                                :placeholder="t('familyTree.editor.credentials.usernamePlaceholder')"
+                            />
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="tree-cred-password" class="block text-[11px] font-semibold text-slate-600">
+                                    {{ t('familyTree.editor.credentials.passwordLabel') }} <span aria-hidden="true" class="text-red-500">*</span>
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        class="text-[11px] font-semibold text-brand-gold hover:underline"
+                                        @click="generateSimplePassword('create')"
+                                    >
+                                        {{ t('familyTree.editor.credentials.generatePassword') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                                        :aria-pressed="showAccessPassword"
+                                        @click="showAccessPassword = !showAccessPassword"
+                                    >
+                                        {{ showAccessPassword ? t('familyTree.editor.credentials.hidePassword') : t('familyTree.editor.credentials.showPassword') }}
+                                    </button>
+                                </div>
+                            </div>
+                            <input
+                                id="tree-cred-password"
+                                v-model="accessPassword"
+                                name="new-password"
+                                :type="showAccessPassword ? 'text' : 'password'"
+                                autocomplete="new-password"
+                                minlength="4"
+                                enterkeyhint="next"
+                                required
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-gold focus:outline-none"
+                                :placeholder="t('familyTree.editor.credentials.passwordPlaceholder')"
+                            />
+                        </div>
+                        <div class="space-y-1">
+                            <label for="tree-cred-email" class="block text-[11px] font-semibold text-slate-600">
+                                {{ t('familyTree.editor.credentials.emailLabel') }}
+                            </label>
+                            <input
+                                id="tree-cred-email"
+                                v-model="accessEmail"
+                                name="email"
+                                type="email"
+                                autocomplete="email"
+                                spellcheck="false"
+                                enterkeyhint="done"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-gold focus:outline-none"
+                                :placeholder="t('familyTree.editor.credentials.emailPlaceholder')"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            class="w-full rounded-xl bg-brand-gold px-3 py-2.5 text-xs font-bold text-white shadow-sm transition-all duration-300 hover:brightness-105 active:scale-95 disabled:opacity-50"
+                            :disabled="accessLoading"
+                        >
+                            {{ accessLoading ? t('familyTree.editor.credentials.creating') : t('familyTree.editor.credentials.createButton') }}
+                        </button>
+                    </form>
+
+                    <!-- Existing Account Info & Reset Password Option -->
+                    <div v-if="contextOwnership.has_account" class="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs font-semibold text-slate-700">
+                                <span v-if="contextOwnership.account_username">
+                                    {{ t('familyTree.editor.credentials.usernameDisplay', { username: contextOwnership.account_username }) }}
+                                </span>
+                                <span v-else>{{ t('familyTree.editor.credentials.activeAccount') }}</span>
+                            </div>
+                            <button
+                                v-if="canShowResetCredentials && !resetPasswordOpen"
+                                type="button"
+                                class="rounded-lg border border-brand-gold/40 px-2.5 py-1 text-[11px] font-bold text-brand-gold transition-colors hover:bg-brand-gold/10"
+                                @click="openResetPasswordForm"
+                            >
+                                {{ t('familyTree.editor.credentials.resetToggle') }}
+                            </button>
+                        </div>
+
+                        <form
+                            v-if="canShowResetCredentials && resetPasswordOpen"
+                            class="space-y-2 border-t border-slate-100 pt-2.5"
+                            @submit.prevent="resetCredentialsFromPanel"
+                        >
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="tree-reset-password" class="block text-[11px] font-semibold text-slate-600">
+                                        {{ t('familyTree.editor.credentials.newPasswordLabel') }} <span aria-hidden="true" class="text-red-500">*</span>
+                                    </label>
+                                    <div class="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            class="text-[11px] font-semibold text-brand-gold hover:underline"
+                                            @click="generateSimplePassword('reset')"
+                                        >
+                                            {{ t('familyTree.editor.credentials.generatePassword') }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                                            :aria-pressed="showResetPassword"
+                                            @click="showResetPassword = !showResetPassword"
+                                        >
+                                            {{ showResetPassword ? t('familyTree.editor.credentials.hidePassword') : t('familyTree.editor.credentials.showPassword') }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <input
+                                    id="tree-reset-password"
+                                    v-model="resetPasswordValue"
+                                    name="reset-new-password"
+                                    :type="showResetPassword ? 'text' : 'password'"
+                                    autocomplete="new-password"
+                                    minlength="4"
+                                    enterkeyhint="done"
+                                    required
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-gold focus:outline-none"
+                                    :placeholder="t('familyTree.editor.credentials.newPasswordPlaceholder')"
+                                />
+                            </div>
+                            <div class="flex gap-2">
+                                <button
+                                    type="submit"
+                                    class="flex-1 rounded-xl bg-brand-gold px-3 py-2 text-xs font-bold text-white transition-all hover:brightness-105 active:scale-95 disabled:opacity-50"
+                                    :disabled="accessLoading"
+                                >
+                                    {{ accessLoading ? t('familyTree.editor.credentials.resetting') : t('familyTree.editor.credentials.resetButton') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                    @click="resetPasswordOpen = false; resetPasswordValue = ''"
+                                >
+                                    {{ t('familyTree.editor.credentials.cancel') }}
+                                </button>
+                            </div>
+                        </form>
                     </div>
 
                     <button
                         v-if="canGoIndependent"
+                        type="button"
                         class="w-full mt-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition-all duration-300 hover:bg-slate-50 active:scale-95 disabled:opacity-50"
                         :disabled="accessLoading"
                         @click="goIndependentFromPanel"
                     >
                         {{ t('familyTree.editor.becomeIndependent') }}
                     </button>
-
-                    <button
-                        class="w-full mt-2 rounded-xl border border-brand-gold/40 px-3 py-2 text-xs font-bold text-brand-gold transition-all duration-300 hover:bg-brand-gold/5 active:scale-95 disabled:opacity-50"
-                        :disabled="inviteLoading"
-                        @click="generateInviteLink"
-                    >
-                        {{ inviteLoading ? t('onboarding.giveAccess.creating') : t('nav.inviteMember') }}
-                    </button>
-                    <div v-if="inviteLink" class="mt-2 rounded-xl border border-slate-200 bg-white p-2">
-                        <p class="break-all text-[11px] font-medium text-slate-600">{{ inviteLink }}</p>
-                        <button
-                            type="button"
-                            class="mt-2 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-                            @click="copyInviteLink"
-                        >
-                            {{ t('familyTree.editor.copyLink', 'Copy Link') }}
-                        </button>
-                    </div>
                 </div>
 
                 <button
+                    type="button"
                     class="w-full rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-red-600 transition-all duration-300 hover:bg-red-50 active:scale-95 disabled:opacity-50"
                     :disabled="editorLoading || !allowedActions.can_remove"
                     @click="removeSelectedMember"
@@ -1888,6 +2060,7 @@ const editorSuccess = ref('')
 const contextOwnership = ref({
     is_independent: false,
     has_account: false,
+    account_username: null as string | null,
     created_by_me: false,
     is_self: false,
 })
@@ -1899,13 +2072,19 @@ const allowedActions = ref({
     can_add_sibling: false,
     can_add_child: false,
     can_remove: false,
+    can_give_credentials: false,
+    can_reset_credentials: false,
 })
 
 const accessUsername = ref('')
 const accessPassword = ref('')
+const accessEmail = ref('')
+const showAccessPassword = ref(false)
 const accessLoading = ref(false)
-const inviteLoading = ref(false)
-const inviteLink = ref('')
+const resetPasswordOpen = ref(false)
+const resetPasswordValue = ref('')
+const showResetPassword = ref(false)
+const issuedCredentials = ref<null | { memberName: string; username: string; password: string }>(null)
 
 const quickEditOpen = ref(false)
 const quickEditLoading = ref(false)
@@ -1949,7 +2128,14 @@ const lastLinkedRelation = ref<null | { anchorId: number; targetId: number; rela
 
 const canShowGiveAccess = computed(() => {
     if (!selectedMember.value) return false
-    return contextOwnership.value.created_by_me && !contextOwnership.value.has_account && !contextOwnership.value.is_independent
+    if (contextOwnership.value.has_account) return false
+    return Boolean(allowedActions.value.can_give_credentials)
+})
+
+const canShowResetCredentials = computed(() => {
+    if (!selectedMember.value) return false
+    if (!contextOwnership.value.has_account) return false
+    return Boolean(allowedActions.value.can_reset_credentials)
 })
 
 const canGoIndependent = computed(() => {
@@ -2681,8 +2867,22 @@ const fetchCommunityRoles = async () => {
     }
 }
 
+const suggestUsernameFromName = (name?: string) => {
+    const cleaned = String(name || '')
+        .toLowerCase()
+        .replace(/^(mr\.|mrs\.|ms\.|dr\.|prof\.|sri\.|dn\.?)\s+/i, '')
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+    return cleaned.slice(0, 28)
+}
+
 const loadMemberContext = async (memberId: number) => {
     if (!auth.user) return
+    issuedCredentials.value = null
+    resetPasswordOpen.value = false
+    resetPasswordValue.value = ''
+    showAccessPassword.value = false
+    showResetPassword.value = false
     try {
         const res = await fetch(`${apiBase}/api/families/member-context/${memberId}/`, { credentials: 'include' })
         if (!res.ok) {
@@ -2690,6 +2890,7 @@ const loadMemberContext = async (memberId: number) => {
                 contextOwnership.value = {
                     is_independent: false,
                     has_account: false,
+                    account_username: null,
                     created_by_me: false,
                     is_self: false,
                 }
@@ -2700,13 +2901,30 @@ const loadMemberContext = async (memberId: number) => {
                     can_add_sibling: false,
                     can_add_child: false,
                     can_remove: false,
+                    can_give_credentials: false,
+                    can_reset_credentials: false,
                 }
             }
             return
         }
         const data = await res.json()
-        contextOwnership.value = data.ownership_status || contextOwnership.value
-        const allowed = data.allowed_actions || allowedActions.value
+        contextOwnership.value = {
+            is_independent: Boolean(data.ownership_status?.is_independent),
+            has_account: Boolean(data.ownership_status?.has_account),
+            account_username: data.ownership_status?.account_username || null,
+            created_by_me: Boolean(data.ownership_status?.created_by_me),
+            is_self: Boolean(data.ownership_status?.is_self),
+        }
+        const allowed = {
+            can_manage: Boolean(data.allowed_actions?.can_manage),
+            can_add_parent: Boolean(data.allowed_actions?.can_add_parent),
+            can_add_spouse: Boolean(data.allowed_actions?.can_add_spouse),
+            can_add_sibling: Boolean(data.allowed_actions?.can_add_sibling),
+            can_add_child: Boolean(data.allowed_actions?.can_add_child),
+            can_remove: Boolean(data.allowed_actions?.can_remove),
+            can_give_credentials: Boolean(data.allowed_actions?.can_give_credentials),
+            can_reset_credentials: Boolean(data.allowed_actions?.can_reset_credentials),
+        }
         if (data.ownership_status?.is_self) {
             allowed.can_manage = true
             allowed.can_add_parent = true
@@ -2716,6 +2934,11 @@ const loadMemberContext = async (memberId: number) => {
             allowed.can_remove = true
         }
         allowedActions.value = allowed
+        if (!contextOwnership.value.has_account && data.member) {
+            accessUsername.value = suggestUsernameFromName(data.member.name)
+            accessEmail.value = data.member.email_id || ''
+            accessPassword.value = ''
+        }
     } catch (err) {
         console.error('Failed to load member context', err)
     }
@@ -2960,41 +3183,51 @@ const undoLastLinkedRelation = async () => {
     }
 }
 
-const generateInviteLink = async () => {
-    inviteLoading.value = true
-    editorError.value = ''
-    editorSuccess.value = ''
-    try {
-        const csrfHeaders = await withCsrfHeaders()
-        const headers = csrfHeaders ? (csrfHeaders as Record<string, string>) : undefined
-        const res = await fetch(`${apiBase}/api/auth/generate-invite-token/`, {
-            method: 'POST',
-            headers,
-            credentials: 'include',
-        })
-        const payload = await res.json().catch(() => ({}))
-        if (!res.ok) {
-            editorError.value = payload.error || t('login.errors.inviteFailed')
-            return
-        }
-
-        inviteLink.value = `${window.location.origin}/?token=${payload.token}`
-        editorSuccess.value = t('login.alerts.inviteCopied')
-    } catch (err) {
-        editorError.value = t('login.errors.inviteError')
-        console.error(err)
-    } finally {
-        inviteLoading.value = false
+const generateSimplePassword = (target: 'create' | 'reset') => {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789'
+    const prefix = 'Fam'
+    let suffix = ''
+    const randomVals = new Uint32Array(5)
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+        window.crypto.getRandomValues(randomVals)
+    } else {
+        for (let i = 0; i < randomVals.length; i++) randomVals[i] = Math.floor(Math.random() * 100000)
+    }
+    for (let i = 0; i < randomVals.length; i++) {
+        suffix += chars[randomVals[i] % chars.length]
+    }
+    const generated = `${prefix}${suffix}`
+    if (target === 'create') {
+        accessPassword.value = generated
+        showAccessPassword.value = true
+    } else {
+        resetPasswordValue.value = generated
+        showResetPassword.value = true
     }
 }
 
-const copyInviteLink = async () => {
-    if (!inviteLink.value) return
+const openResetPasswordForm = () => {
+    resetPasswordOpen.value = true
+    resetPasswordValue.value = ''
+    showResetPassword.value = false
+    editorError.value = ''
+    editorSuccess.value = ''
+}
+
+const dismissIssuedCredentials = () => {
+    issuedCredentials.value = null
+}
+
+const copyIssuedCredentials = async () => {
+    if (!issuedCredentials.value) return
+    const { memberName, username, password } = issuedCredentials.value
+    const loginUrl = typeof window !== 'undefined' ? window.location.origin : 'https://kollamparampil.com'
+    const text = `Kollamparambil Family Login for ${memberName}\nWebsite: ${loginUrl}\nUsername: ${username}\nPassword: ${password}`
     try {
-        await navigator.clipboard.writeText(inviteLink.value)
-        editorSuccess.value = t('login.alerts.inviteCopied')
+        await navigator.clipboard.writeText(text)
+        editorSuccess.value = t('familyTree.editor.credentials.copiedDetails')
     } catch (err) {
-        editorError.value = t('login.errors.inviteError')
+        editorError.value = t('familyTree.editor.errors.giveAccessFailed')
     }
 }
 
@@ -3040,15 +3273,25 @@ const removeSelectedMember = async () => {
 
 const giveAccessFromPanel = async () => {
     if (!selectedMember.value) return
-    if (!accessUsername.value.trim() || !accessPassword.value.trim()) {
+    const usernameVal = accessUsername.value.trim()
+    const passwordVal = accessPassword.value.trim()
+    const emailVal = accessEmail.value.trim()
+    const targetName = selectedMember.value.name
+    const targetId = selectedMember.value.id
+
+    if (!usernameVal || !passwordVal) {
         editorError.value = t('onboarding.giveAccess.errors.requiredFields')
+        return
+    }
+    if (passwordVal.length < 4) {
+        editorError.value = t('familyTree.editor.credentials.passwordTooShort')
         return
     }
 
     accessLoading.value = true
     editorError.value = ''
     editorSuccess.value = ''
-    const result = await auth.giveAccess(selectedMember.value.id, accessUsername.value.trim(), accessPassword.value.trim())
+    const result = await auth.giveAccess(targetId, usernameVal, passwordVal, emailVal)
     accessLoading.value = false
 
     if (!result.ok) {
@@ -3056,11 +3299,51 @@ const giveAccessFromPanel = async () => {
         return
     }
 
-    editorSuccess.value = result.data?.message || 'Access granted.'
+    editorSuccess.value = result.data?.message || 'Credentials created.'
     accessUsername.value = ''
     accessPassword.value = ''
-    await loadMemberContext(selectedMember.value.id)
+    accessEmail.value = ''
+    showAccessPassword.value = false
+    await loadMemberContext(targetId)
+    issuedCredentials.value = {
+        memberName: targetName,
+        username: result.data?.username || usernameVal,
+        password: passwordVal,
+    }
     await familyStore.fetchFamily(activeBranch.value || '')
+}
+
+const resetCredentialsFromPanel = async () => {
+    if (!selectedMember.value) return
+    const passwordVal = resetPasswordValue.value.trim()
+    const targetName = selectedMember.value.name
+    const targetId = selectedMember.value.id
+
+    if (passwordVal.length < 4) {
+        editorError.value = t('familyTree.editor.credentials.passwordTooShort')
+        return
+    }
+
+    accessLoading.value = true
+    editorError.value = ''
+    editorSuccess.value = ''
+    const result = await auth.resetMemberCredentials(targetId, passwordVal)
+    accessLoading.value = false
+
+    if (!result.ok) {
+        editorError.value = result.error || t('familyTree.editor.credentials.resetFailed')
+        return
+    }
+
+    editorSuccess.value = result.data?.message || 'Password updated.'
+    resetPasswordOpen.value = false
+    resetPasswordValue.value = ''
+    showResetPassword.value = false
+    issuedCredentials.value = {
+        memberName: targetName,
+        username: result.data?.username || contextOwnership.value.account_username || '',
+        password: passwordVal,
+    }
 }
 
 const goIndependentFromPanel = async () => {

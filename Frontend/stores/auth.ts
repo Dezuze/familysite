@@ -196,13 +196,18 @@ export const useAuthStore = defineStore('auth', {
       this.user = { ...this.user, ...partial }
     },
 
-    // Guardian: give access to a managed member
-    async giveAccess(profileId: number, username: string, password: string) {
+    // Authorized admin/manager/guardian: assign login credentials to a member profile
+    async giveAccess(profileId: number, username: string, password: string, email?: string) {
       const base = apiBase()
       try {
         const csrfRes = await fetch(base + '/api/csrf/', { credentials: 'include' })
         const csrfData = await csrfRes.json().catch(() => ({}))
         const csrftoken = getCookie('csrftoken') || csrfData.csrfToken
+
+        const payload: Record<string, any> = { profile_id: profileId, username, password }
+        if (email && email.trim()) {
+          payload.email = email.trim()
+        }
 
         const res = await fetch(base + '/api/auth/give-access/', {
           method: 'POST',
@@ -211,11 +216,41 @@ export const useAuthStore = defineStore('auth', {
             ...(csrftoken ? { 'X-CSRFToken': csrftoken } : {}),
           },
           credentials: 'include',
-          body: JSON.stringify({ profile_id: profileId, username, password }),
+          body: JSON.stringify(payload),
         })
-        const data = await res.json()
-        if (!res.ok) return { ok: false, error: data.error || 'Failed' }
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to create credentials' }
         await this.fetchProfile() // Refresh managed_members
+        return { ok: true, data }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    },
+
+    // Authorized admin/manager/guardian: reset password for an existing member account
+    async resetMemberCredentials(profileId: number, password: string, username?: string) {
+      const base = apiBase()
+      try {
+        const csrfRes = await fetch(base + '/api/csrf/', { credentials: 'include' })
+        const csrfData = await csrfRes.json().catch(() => ({}))
+        const csrftoken = getCookie('csrftoken') || csrfData.csrfToken
+
+        const payload: Record<string, any> = { profile_id: profileId, password }
+        if (username && username.trim()) {
+          payload.username = username.trim()
+        }
+
+        const res = await fetch(base + '/api/auth/reset-member-credentials/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(csrftoken ? { 'X-CSRFToken': csrftoken } : {}),
+          },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to reset credentials' }
         return { ok: true, data }
       } catch (e) {
         return { ok: false, error: String(e) }

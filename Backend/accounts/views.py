@@ -147,63 +147,124 @@ class GenerateInviteTokenView(APIView):
 
 class GiveAccessView(APIView):
     """
-    Guardian sets a username + password for a managed member.
-    Creates a ClaimToken and a User account immediately.
-    The managed member can then log in with the provided credentials.
+    Authorized site admin, global manager, branch manager, or guardian sets a
+    username + password for a family member profile without an account.
+    Creates a User account immediately so the member can log in right away.
     """
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         from families.models import FamilyMember
-        
+        from families.views import (
+            _is_site_admin_or_global_manager,
+            can_assign_member_credentials,
+        )
+
         profile_id = request.data.get('profile_id')
-        username = request.data.get('username')
-        password = request.data.get('password')
+        username = (request.data.get('username') or '').strip()
+        password = (request.data.get('password') or '').strip()
+        email_input = (request.data.get('email') or '').strip()
 
         if not all([profile_id, username, password]):
             return Response({"error": "profile_id, username, and password are required."}, status=400)
 
-        # Validate the managed member
+        if len(password) < 4:
+            return Response({"error": "Password must be at least 4 characters long."}, status=400)
+
+        # Validate the target member
         try:
             profile = FamilyMember.objects.get(id=profile_id)
         except FamilyMember.DoesNotExist:
             return Response({"error": "Profile not found."}, status=404)
 
-        # Check guardian permission
-        if profile.created_by != request.user:
-            return Response({"error": "You are not the guardian of this profile."}, status=403)
-        if profile.is_independent:
+        # Check authorization (site admin, global manager, branch manager, or guardian)
+        if not can_assign_member_credentials(request.user, profile):
+            return Response({"error": "You do not have permission to assign credentials to this profile."}, status=403)
+        if profile.is_independent and not _is_site_admin_or_global_manager(request.user):
             return Response({"error": "This profile is already independent."}, status=400)
         if hasattr(profile, 'user_account') and profile.user_account:
             return Response({"error": "This profile already has a user account."}, status=400)
 
-        # Check username uniqueness
+        # Check username uniqueness (case-insensitive)
         User = get_user_model()
-        if User.objects.filter(username=username).exists():
+        if User.objects.filter(username__iexact=username).exists():
             return Response({"error": "Username already taken."}, status=400)
+
+        resolved_email = email_input or (profile.email_id or '').strip() or f"{username}@placeholder.local"
 
         # Create the User account for the profile
         user = User.objects.create_user(
             username=username,
-            email=f"{username}@placeholder.local",  # Placeholder email, member can update later
+            email=resolved_email,
             password=password,
             member=profile
         )
 
-        # Create a ClaimToken record for tracking
-        claim = ClaimToken.objects.create(
+        # Create a ClaimToken record for audit/tracking
+        ClaimToken.objects.create(
             profile=profile,
             username=username,
-            temp_password="[set by guardian]",  # Don't store actual password
+            temp_password="[set by manager]",  # Never store plaintext password
             created_by=request.user,
-            is_claimed=True  # Already claimed since we created the user directly
+            is_claimed=True  # Already active since user was created directly
         )
 
         return Response({
             "message": f"Account created for {profile.name}. They can now log in with username '{username}'.",
-            "username": username,
+            "username": user.username,
+            "email": user.email,
             "profile_name": profile.name,
         }, status=201)
+
+
+class ResetMemberCredentialsView(APIView):
+    """
+    Authorized site admin, global manager, branch manager, or guardian resets
+    the password (and optionally updates username/email) for a member's existing account.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from families.models import FamilyMember
+        from families.views import can_reset_member_credentials
+
+        profile_id = request.data.get('profile_id')
+        new_password = (request.data.get('password') or '').strip()
+        new_username = (request.data.get('username') or '').strip()
+
+        if not profile_id or not new_password:
+            return Response({"error": "profile_id and password are required."}, status=400)
+
+        if len(new_password) < 4:
+            return Response({"error": "Password must be at least 4 characters long."}, status=400)
+
+        try:
+            profile = FamilyMember.objects.get(id=profile_id)
+        except FamilyMember.DoesNotExist:
+            return Response({"error": "Profile not found."}, status=404)
+
+        if not (hasattr(profile, 'user_account') and profile.user_account):
+            return Response({"error": "This profile does not have a user account yet."}, status=400)
+
+        if not can_reset_member_credentials(request.user, profile):
+            return Response({"error": "You do not have permission to reset credentials for this profile."}, status=403)
+
+        target_user = profile.user_account
+        User = get_user_model()
+
+        if new_username and new_username.lower() != target_user.username.lower():
+            if User.objects.filter(username__iexact=new_username).exclude(pk=target_user.pk).exists():
+                return Response({"error": "Username already taken."}, status=400)
+            target_user.username = new_username
+
+        target_user.set_password(new_password)
+        target_user.save()
+
+        return Response({
+            "message": f"Credentials updated for {profile.name} (username: '{target_user.username}').",
+            "username": target_user.username,
+            "profile_name": profile.name,
+        }, status=200)
 
 
 class ClaimAccountView(APIView):

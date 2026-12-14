@@ -582,14 +582,13 @@ def _managed_branch_ids(user):
     return managed_ids
 
 
-def _can_manage_member(user, member):
+def _is_site_admin_or_global_manager(user):
     if not getattr(user, 'is_authenticated', False):
         return False
 
-    if _member_has_account(member) and member.user_account == user:
+    if getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False):
         return True
 
-    # Global managers: users whose linked FamilyMember belongs to an active CommunityRole
     try:
         from profiles.models import CommunityRole
         user_member = getattr(user, 'member', None)
@@ -597,8 +596,20 @@ def _can_manage_member(user, member):
             if CommunityRole.objects.filter(is_active=True, can_manage_all=True, members__id=user_member.id).exists():
                 return True
     except Exception:
-        # If profiles app is unavailable or query fails, fall back silently
         pass
+
+    return False
+
+
+def _can_manage_member(user, member):
+    if not getattr(user, 'is_authenticated', False):
+        return False
+
+    if _is_site_admin_or_global_manager(user):
+        return True
+
+    if _member_has_account(member) and member.user_account == user:
+        return True
 
     managed_branch_ids = _managed_branch_ids(user)
     if member.id in managed_branch_ids:
@@ -608,6 +619,57 @@ def _can_manage_member(user, member):
 
     if member.created_by == user and not member.is_independent and not _member_has_account(member):
         return True
+    return False
+
+
+def can_assign_member_credentials(user, member):
+    """
+    Returns True if `user` is authorized to assign initial login credentials to `member`.
+    Allowed roles: site admin (staff/superuser), global manager (CommunityRole.can_manage_all),
+    branch manager (managed descendant/spouse), or the member's creator/guardian.
+    """
+    if not getattr(user, 'is_authenticated', False):
+        return False
+
+    if _is_site_admin_or_global_manager(user):
+        return True
+
+    if member.created_by_id == user.id:
+        return True
+
+    if member.id in _managed_branch_ids(user) and getattr(member, 'user_account', None) != user:
+        return True
+
+    return False
+
+
+def can_reset_member_credentials(user, member):
+    """
+    Returns True if `user` is authorized to reset the password of `member`'s existing account.
+    Non-superusers cannot reset superuser/staff accounts.
+    """
+    if not getattr(user, 'is_authenticated', False):
+        return False
+
+    if not _member_has_account(member):
+        return False
+
+    target_user = member.user_account
+    if (getattr(target_user, 'is_superuser', False) or getattr(target_user, 'is_staff', False)) and not getattr(user, 'is_superuser', False):
+        return False
+
+    if _is_site_admin_or_global_manager(user):
+        return True
+
+    if member.is_independent:
+        return False
+
+    if member.created_by_id == user.id:
+        return True
+
+    if member.id in _managed_branch_ids(user) and target_user != user:
+        return True
+
     return False
 
 
@@ -723,6 +785,12 @@ class FamilyMemberContextView(APIView):
 
         can_manage = _can_manage_member(request.user, member)
         has_account = _member_has_account(member)
+        can_give_credentials = (
+            not has_account
+            and can_assign_member_credentials(request.user, member)
+            and (not member.is_independent or _is_site_admin_or_global_manager(request.user))
+        )
+        can_reset_credentials = can_reset_member_credentials(request.user, member)
 
         parents = list(member.parents.all())
         siblings = (
@@ -747,10 +815,13 @@ class FamilyMemberContextView(APIView):
                     "can_add_sibling": can_manage,
                     "can_add_child": can_manage,
                     "can_remove": can_manage,
+                    "can_give_credentials": can_give_credentials,
+                    "can_reset_credentials": can_reset_credentials,
                 },
                 "ownership_status": {
                     "is_independent": member.is_independent,
                     "has_account": has_account,
+                    "account_username": member.user_account.username if (has_account and (can_manage or can_reset_credentials)) else None,
                     "created_by_me": member.created_by_id == request.user.id,
                     "is_self": has_account and member.user_account == request.user,
                 },

@@ -293,6 +293,117 @@ class GiveAccessTests(TestCase):
         }, format='json')
         self.assertEqual(res.status_code, 400)
 
+    def test_give_access_site_admin_on_imported_member(self):
+        """Site admin can assign credentials to an imported member with no created_by."""
+        imported = FamilyMember.objects.create(
+            family=self.family, name="Imported Elder", age=70,
+            relation="Head", email_id="elder@kollamparampil.com", created_by=None
+        )
+        admin_user = User.objects.create_superuser(username="siteadmin", email="sa@ex.com", password="AdminPass123!")
+        self.client.force_authenticate(user=admin_user)
+
+        ctx = self.client.get(f'/api/families/member-context/{imported.id}/')
+        self.assertEqual(ctx.status_code, 200)
+        self.assertTrue(ctx.data['allowed_actions']['can_give_credentials'])
+
+        res = self.client.post('/api/auth/give-access/', {
+            "profile_id": imported.id,
+            "username": "elder_user",
+            "password": "simple123",
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        created = User.objects.get(username="elder_user")
+        self.assertEqual(created.email, "elder@kollamparampil.com")
+        self.assertEqual(created.member_id, imported.id)
+
+        # Verify member can log in immediately
+        self.client.force_authenticate(user=None)
+        login_res = self.client.post('/api/auth/login/', {"identifier": "elder_user", "password": "simple123"}, format='json')
+        self.assertEqual(login_res.status_code, 200)
+
+    def test_give_access_global_manager(self):
+        """CommunityRole(can_manage_all=True) global manager can assign credentials."""
+        from profiles.models import CommunityRole
+
+        mgr_member = FamilyMember.objects.create(family=self.family, name="Global Mgr", age=45, relation="Head")
+        mgr_user = User.objects.create_user(username="globalmgr", email="gm@ex.com", password="Pass123!", member=mgr_member)
+        role = CommunityRole.objects.create(name="Tree Coordinator", can_manage_all=True, is_active=True)
+        role.members.add(mgr_member)
+
+        imported = FamilyMember.objects.create(family=self.family, name="Branch Cousin", age=30, relation="Other", created_by=None)
+        self.client.force_authenticate(user=mgr_user)
+        res = self.client.post('/api/auth/give-access/', {
+            "profile_id": imported.id,
+            "username": "cousin_login",
+            "password": "pass1234",
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(User.objects.filter(username="cousin_login", member=imported).exists())
+
+    def test_give_access_branch_manager(self):
+        """Branch manager (parent in tree) can assign credentials to their child even if created_by is None."""
+        child = FamilyMember.objects.create(family=self.family, name="Tree Child", age=18, relation="Son", created_by=None)
+        child.parents.add(self.guardian_member)
+        self.client.force_authenticate(user=self.guardian)
+
+        res = self.client.post('/api/auth/give-access/', {
+            "profile_id": child.id,
+            "username": "tree_child_user",
+            "password": "pass1234",
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(User.objects.filter(username="tree_child_user", member=child).exists())
+
+    def test_give_access_duplicate_username_case_insensitive(self):
+        self.client.force_authenticate(user=self.guardian)
+        res = self.client.post('/api/auth/give-access/', {
+            "profile_id": self.managed.id,
+            "username": "GUARDIAN",
+            "password": "pass1234",
+        }, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_reset_member_credentials_permissions_and_flow(self):
+        """Authorized manager can reset password; unauthorized user and non-superuser targeting superuser are blocked."""
+        from profiles.models import CommunityRole
+
+        target_user = User.objects.create_user(
+            username="managed_login", email="m@ex.com", password="oldpass123", member=self.managed
+        )
+        # Guardian resets managed non-independent member's password
+        self.client.force_authenticate(user=self.guardian)
+        res = self.client.post('/api/auth/reset-member-credentials/', {
+            "profile_id": self.managed.id,
+            "password": "newpass123",
+        }, format='json')
+        self.assertEqual(res.status_code, 200)
+        target_user.refresh_from_db()
+        self.assertTrue(target_user.check_password("newpass123"))
+
+        # After going independent, guardian can no longer reset
+        self.managed.is_independent = True
+        self.managed.save()
+        res_ind = self.client.post('/api/auth/reset-member-credentials/', {
+            "profile_id": self.managed.id,
+            "password": "hacked123",
+        }, format='json')
+        self.assertEqual(res_ind.status_code, 403)
+
+        # Global manager cannot reset a superuser's password
+        su_member = FamilyMember.objects.create(family=self.family, name="Super Member", age=40, relation="Head")
+        User.objects.create_superuser(username="topadmin", email="ta@ex.com", password="AdminPass123!", member=su_member)
+        mgr_member = FamilyMember.objects.create(family=self.family, name="Mgr2", age=42, relation="Head")
+        mgr_user = User.objects.create_user(username="mgr2", email="m2@ex.com", password="Pass123!", member=mgr_member)
+        role = CommunityRole.objects.create(name="Global Editor", can_manage_all=True, is_active=True)
+        role.members.add(mgr_member)
+
+        self.client.force_authenticate(user=mgr_user)
+        res_su = self.client.post('/api/auth/reset-member-credentials/', {
+            "profile_id": su_member.id,
+            "password": "hijack123",
+        }, format='json')
+        self.assertEqual(res_su.status_code, 403)
+
 
 class GoIndependentTests(TestCase):
     """Test the Go Independent flow."""
